@@ -28,7 +28,7 @@ app.use(helmet());
 // CORS configuration
 app.use(
   cors({
-    origin: config.isDev ? '*' : process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: config.server.isDev ? '*' : process.env.CORS_ORIGIN || 'http://localhost:5173',
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Stellar-Signature', 'X-Stellar-Public-Key'],
     credentials: true,
@@ -36,7 +36,7 @@ app.use(
 );
 
 // Request logging
-app.use(morgan(config.isDev ? 'dev' : 'combined'));
+app.use(morgan(config.server.isDev ? 'dev' : 'combined'));
 
 // Body parsing
 app.use(express.json({ limit: '10mb' })); // Increased limit for FHIR bundles

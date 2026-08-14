@@ -88,7 +88,7 @@ accessRouter.post('/access/logs', (req, res, next) =>
   accessController.getPatientLogs(req, res, next)
 );
 accessRouter.get('/access/blockchain-status', (req, res, next) =>
-  accessController.getBlockchainStatus(req, res, next)
+  accessController.getBlockchainStatus(req, res)
 );
 
 router.use('/api', accessRouter);

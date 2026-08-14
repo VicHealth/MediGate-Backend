@@ -20,7 +20,7 @@ export function errorHandler(
   // Log the error
   logger.error('Unhandled error', {
     error: err.message,
-    stack: config.isDev ? err.stack : undefined,
+    stack: config.server.isDev ? err.stack : undefined,
     name: err.name,
   });
 
@@ -37,7 +37,7 @@ export function errorHandler(
   }
 
   // Handle JSON parse errors
-  if (err.type === 'entity.parse.failed') {
+  if ((err as Error & { type?: string }).type === 'entity.parse.failed') {
     sendError(res, 'INVALID_JSON', 'Invalid JSON in request body', 400);
     return;
   }
@@ -46,7 +46,7 @@ export function errorHandler(
   sendError(
     res,
     'INTERNAL_ERROR',
-    config.isDev ? err.message : 'An unexpected error occurred',
+    config.server.isDev ? err.message : 'An unexpected error occurred',
     500
   );
 }

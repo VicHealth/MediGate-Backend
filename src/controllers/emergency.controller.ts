@@ -83,7 +83,7 @@ export class EmergencyController {
   async getBreakGlassRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const request = await breakGlassService.getById(id);
+      const request = await breakGlassService.getById(String(id));
       sendSuccess(res, request);
     } catch (error) {
       next(error);

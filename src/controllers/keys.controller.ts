@@ -102,7 +102,7 @@ export class KeysController {
   async getKeyById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const key = await accessKeyService.getById(id);
+      const key = await accessKeyService.getById(String(id));
       sendSuccess(res, key);
     } catch (error) {
       next(error);

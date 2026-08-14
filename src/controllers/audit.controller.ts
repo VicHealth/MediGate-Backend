@@ -77,7 +77,7 @@ export class AuditController {
   async verifyEvent(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { eventId } = req.params;
-      const isVerified = await auditService.verifyOnChain(eventId);
+      const isVerified = await auditService.verifyOnChain(String(eventId));
 
       sendSuccess(res, {
         eventId,
