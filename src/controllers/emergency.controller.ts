@@ -9,7 +9,11 @@ import { Request, Response, NextFunction } from 'express';
 import { breakGlassService } from '../services/break-glass.service';
 import { auditService } from '../services/audit.service';
 import { sendSuccess, sendError } from '../utils/response';
-import { breakGlassSchema, approveBreakGlassSchema } from '../utils/validation';
+import {
+  breakGlassSchema,
+  approveBreakGlassSchema,
+  escalateBreakGlassSchema,
+} from '../utils/validation';
 
 export class EmergencyController {
   /**
@@ -98,6 +102,41 @@ export class EmergencyController {
     try {
       const requests = await breakGlassService.getPendingRequests();
       sendSuccess(res, requests);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/emergency/break-glass/escalate
+   * Escalate an emergency break-glass request with verified doctor NPI and cryptographic signing.
+   */
+  async escalateBreakGlass(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const validated = escalateBreakGlassSchema.parse(req.body);
+
+      const result = await breakGlassService.escalateHighRiskRequest({
+        requestId: validated.requestId,
+        requesterDid: validated.requesterDid,
+        npi: validated.npi,
+        stateLicense: validated.stateLicense,
+        clinicalCosignerDid: validated.clinicalCosignerDid,
+      });
+
+      // Record audit event
+      await auditService.recordEvent({
+        eventType: 'break_glass_escalated',
+        actorDid: validated.requesterDid,
+        targetDid: result.request.patientDid,
+        metadata: {
+          requestId: validated.requestId,
+          npi: validated.npi,
+          isHighRisk: true,
+          authToken: result.authToken,
+        },
+      });
+
+      sendSuccess(res, result, 200);
     } catch (error) {
       next(error);
     }

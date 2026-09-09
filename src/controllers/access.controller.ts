@@ -9,6 +9,7 @@ import { Request, Response, NextFunction } from 'express';
 import { accessKeyService } from '../services/access-key.service';
 import { auditService } from '../services/audit.service';
 import { fhirService } from '../services/fhir.service';
+import { webhookService } from '../services/webhook.service';
 import { sendSuccess, sendError } from '../utils/response';
 import { logger } from '../utils/logger';
 import { stellarService } from '../services/stellar.service';
@@ -69,6 +70,18 @@ export class AccessController {
         actorDid: providerDid,
         targetDid: key.patientDid,
         metadata: {
+          keyId,
+          permissionMask: key.permissionMask,
+          requestedCategory: requestedCategory || 'all',
+        },
+      });
+
+      // Dispatch automated patient webhook notification
+      await webhookService.dispatchAccessNotification({
+        patientDid: key.patientDid,
+        actorDid: providerDid,
+        eventType: 'access_granted',
+        details: {
           keyId,
           permissionMask: key.permissionMask,
           requestedCategory: requestedCategory || 'all',

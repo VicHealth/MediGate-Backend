@@ -10,6 +10,7 @@ import { keysController } from '../controllers/keys.controller';
 import { accessController } from '../controllers/access.controller';
 import { emergencyController } from '../controllers/emergency.controller';
 import { auditController } from '../controllers/audit.controller';
+import { webhookController } from '../controllers/webhook.controller';
 import { healthController } from '../controllers/health.controller';
 import { authenticate, requireRole } from '../middleware/auth';
 import { authRateLimiter, breakGlassRateLimiter } from '../middleware/rateLimiter';
@@ -102,6 +103,9 @@ emergencyRouter.use(breakGlassRateLimiter);
 emergencyRouter.post('/emergency/break-glass', (req, res, next) =>
   emergencyController.initiateBreakGlass(req, res, next)
 );
+emergencyRouter.post('/emergency/break-glass/escalate', (req, res, next) =>
+  emergencyController.escalateBreakGlass(req, res, next)
+);
 emergencyRouter.post('/emergency/break-glass/resolve', (req, res, next) =>
   emergencyController.resolveBreakGlass(req, res, next)
 );
@@ -120,8 +124,11 @@ router.use('/api', emergencyRouter);
 const auditRouter = Router();
 auditRouter.use(authenticate);
 
+auditRouter.get('/audit', (req, res, next) =>
+  auditController.queryLogs(req, res, next)
+);
 auditRouter.get('/audit/logs', (req, res, next) =>
-  auditController.getLogs(req, res, next)
+  auditController.queryLogs(req, res, next)
 );
 auditRouter.get('/audit/logs/all', (req, res, next) =>
   auditController.getAllLogs(req, res, next)
@@ -132,4 +139,23 @@ auditRouter.get('/audit/verify/:eventId', (req, res, next) =>
 
 router.use('/api', auditRouter);
 
+// ============================================
+// Webhook Routes (authenticated)
+// ============================================
+const webhooksRouter = Router();
+webhooksRouter.use(authenticate);
+
+webhooksRouter.post('/webhooks/register', (req, res, next) =>
+  webhookController.register(req, res, next)
+);
+webhooksRouter.get('/webhooks', (req, res, next) =>
+  webhookController.list(req, res, next)
+);
+webhooksRouter.delete('/webhooks/:id', (req, res, next) =>
+  webhookController.delete(req, res, next)
+);
+
+router.use('/api', webhooksRouter);
+
 export default router;
+

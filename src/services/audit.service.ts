@@ -106,6 +106,116 @@ export class AuditService {
   }
 
   /**
+   * Query audit events with cursor pagination, date filtering, and actor/target search.
+   */
+  async queryEvents(params: {
+    cursor?: string;
+    limit?: number;
+    startDate?: string;
+    endDate?: string;
+    actorDid?: string;
+    targetDid?: string;
+    did?: string;
+    eventType?: string;
+    search?: string;
+  }): Promise<{
+    events: AuditEvent[];
+    total: number;
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    let filtered = [...auditStore];
+
+    // Filter by actorDid
+    if (params.actorDid) {
+      filtered = filtered.filter((e) => e.actorDid === params.actorDid);
+    }
+
+    // Filter by targetDid
+    if (params.targetDid) {
+      filtered = filtered.filter((e) => e.targetDid === params.targetDid);
+    }
+
+    // Filter by DID (actor or target)
+    if (params.did) {
+      filtered = filtered.filter(
+        (e) => e.actorDid === params.did || e.targetDid === params.did
+      );
+    }
+
+    // Filter by eventType
+    if (params.eventType) {
+      filtered = filtered.filter((e) => e.eventType === params.eventType);
+    }
+
+    // Filter by date range
+    if (params.startDate) {
+      const startTime = Math.floor(new Date(params.startDate).getTime() / 1000);
+      filtered = filtered.filter((e) => e.timestamp >= startTime);
+    }
+    if (params.endDate) {
+      const endTime = Math.floor(new Date(params.endDate).getTime() / 1000);
+      filtered = filtered.filter((e) => e.timestamp <= endTime);
+    }
+
+    // Search keyword across actor, target, eventType, metadata
+    if (params.search && params.search.trim()) {
+      const q = params.search.toLowerCase();
+      filtered = filtered.filter(
+        (e) =>
+          e.actorDid.toLowerCase().includes(q) ||
+          e.targetDid.toLowerCase().includes(q) ||
+          e.eventType.toLowerCase().includes(q) ||
+          JSON.stringify(e.metadata).toLowerCase().includes(q)
+      );
+    }
+
+    // Sort by timestamp descending, then id
+    filtered.sort((a, b) => b.timestamp - a.timestamp || b.id.localeCompare(a.id));
+
+    const total = filtered.length;
+
+    // Apply cursor
+    let startIndex = 0;
+    if (params.cursor) {
+      try {
+        const decoded = Buffer.from(params.cursor, 'base64').toString('utf8');
+        const [cursorTimestampStr, cursorId] = decoded.split(':');
+        const cursorTimestamp = parseInt(cursorTimestampStr, 10);
+        const index = filtered.findIndex(
+          (e) =>
+            e.timestamp < cursorTimestamp ||
+            (e.timestamp === cursorTimestamp && e.id < cursorId)
+        );
+        if (index !== -1) {
+          startIndex = index;
+        }
+      } catch (err) {
+        logger.warn('Invalid cursor provided, falling back to beginning', {
+          cursor: params.cursor,
+        });
+      }
+    }
+
+    const limit = Math.min(params.limit || 50, 100);
+    const paginatedEvents = filtered.slice(startIndex, startIndex + limit);
+    const hasMore = startIndex + limit < filtered.length;
+
+    let nextCursor: string | null = null;
+    if (hasMore && paginatedEvents.length > 0) {
+      const lastEvent = paginatedEvents[paginatedEvents.length - 1];
+      nextCursor = Buffer.from(`${lastEvent.timestamp}:${lastEvent.id}`).toString('base64');
+    }
+
+    return {
+      events: paginatedEvents,
+      total,
+      nextCursor,
+      hasMore,
+    };
+  }
+
+  /**
    * Verify that an audit event exists on-chain by its transaction hash.
    */
   async verifyOnChain(eventId: string): Promise<boolean> {
